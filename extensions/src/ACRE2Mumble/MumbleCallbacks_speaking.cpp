@@ -45,7 +45,7 @@ void mumble_onUserTalkingStateChanged(mumble_connection_t connection, mumble_use
             return;
         }
 
-        if (status != TalkingState::PASSIVE && status != TalkingState::INVALID) {
+        if (status == TalkingState::PASSIVE || status == TalkingState::INVALID) {
             if (!CEngine::getInstance()->getClient()->getRadioPTTDown()) {
                 CEngine::getInstance()->getClient()->setOnRadio(false);
             } else {
