@@ -1,6 +1,173 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project name="ACRE">
     <Package name="sys_core">
+        <Key ID="STR_ACRE_sys_core_CategoryUI">
+            <English>ACRE2 UI</English>
+            <German>ACRE2 Nutzeroberfläche</German>
+            <Polish>ACRE2 UI</Polish>
+            <French>ACRE2 IU</French>
+            <Turkish>ACRE2 UI</Turkish>
+            <Japanese>ACRE2 UI</Japanese>
+            <Chinese>ACRE 2 界面</Chinese>
+            <Czech>ACRE2 UI</Czech>
+            <Italian>ACRE2 IU</Italian>
+            <Spanish>ACRE2 Interfaz</Spanish>
+            <Russian>ACRE2 Интерфейс</Russian>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_postmixGlobalVolume_displayName">
+            <English>Post-Mix Global Volume</English>
+            <Spanish>Volumen Global Post-Mix</Spanish>
+            <French>Volume global post-mix</French>
+            <Japanese>ポスト ミックスの全体音量</Japanese>
+            <Czech>Hlasitost Post-Mixu</Czech>
+            <German>Post-Mix Lautstärke (Global)</German>
+            <Italian>Volume Globale Post-Mix</Italian>
+            <Korean>Post-Mix 전체 음량</Korean>
+            <Polish>Głośność Post-Mix</Polish>
+            <Russian>Громкость после смешивания</Russian>
+            <Chinese>後期混音 全域音量</Chinese>
+            <Chinesesimp>后期混音 全域音量</Chinesesimp>
+            <Portuguese>Volume Global Post-Mix</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_premixGlobalVolume_displayName">
+            <English>Pre-Mix Global Volume</English>
+            <Spanish>Volumen Global Pre-Mix</Spanish>
+            <French>Volume global pré-mix</French>
+            <Japanese>プレ ミックスの全体音量</Japanese>
+            <Czech>Hlasitost Pre-Mixu</Czech>
+            <German>Pre-Mix Lautstärke (Global)</German>
+            <Italian>Volume Globale Pre-Mix</Italian>
+            <Korean>Pre-Mix 전체 음량</Korean>
+            <Polish>Głośność Pre-Mix</Polish>
+            <Russian>Громкость перед смешиванием</Russian>
+            <Chinese>前期混音 全域音量</Chinese>
+            <Chinesesimp>前期混音 全域音量</Chinesesimp>
+            <Portuguese>Volume Global Pre-Mix</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_defaultRadioVolume_displayName">
+            <English>Default Radio Volume</English>
+            <German>Standardlautstärke Funkgerät</German>
+            <Russian>Громкость рации по умолчанию</Russian>
+            <Japanese>無線音量の標準</Japanese>
+            <Chinese>預設無線電音量</Chinese>
+            <French>Volume radio par défaut</French>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_spectatorVolume_displayName">
+            <English>Spectator Volume</English>
+            <Spanish>Volumen de Espectador</Spanish>
+            <French>Volume spectateur</French>
+            <Japanese>スペクテイター音量</Japanese>
+            <Czech>Hlasitost diváků</Czech>
+            <German>Lautstärke der Zuschauer</German>
+            <Italian>Volume Spettatore</Italian>
+            <Korean>관전자 음량</Korean>
+            <Polish>Głośność jako widz</Polish>
+            <Russian>Громкость спектаторов</Russian>
+            <Chinese>觀戰模式音量</Chinese>
+            <Chinesesimp>观战模式音量</Chinesesimp>
+            <Portuguese>Volume do Espectador</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_unmuteClients_displayName">
+            <English>Unmute Clients</English>
+            <Spanish>Activar sonido de los Clients</Spanish>
+            <French>Démuter les clients</French>
+            <Japanese>クライアントの消音解除</Japanese>
+            <Czech>Zrušit ztlumení diváků</Czech>
+            <German>Stummschaltung der Clients aufheben</German>
+            <Italian>Disattiva l'Audio dei Clients</Italian>
+            <Korean>클라이언트 음소거 해제</Korean>
+            <Polish>Odmutuj klientów</Polish>
+            <Russian>Размьютить клиенты</Russian>
+            <Chinese>客戶端取消禁音</Chinese>
+            <Chinesesimp>客户端取消禁音</Chinesesimp>
+            <Portuguese>Desmutar Clientes</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_voipChannelSwitch_displayName">
+            <English>Mumble/TeamSpeak Channel Switch</English>
+            <Russian>Смена ТимСпик канала</Russian>
+            <Japanese>Mumble/TeamSpeak チャンネル切り替え</Japanese>
+            <Chinese>Mumble/Teamspeak頻道切換</Chinese>
+            <Chinesesimp>Mumble/Teamspeak频道切换</Chinesesimp>
+            <Korean>팀스피크 채널 변경</Korean>
+            <Portuguese>Trocar de Canal do Mumble/TeamSpeak</Portuguese>
+            <Polish>Zmiana kanału Mumble/TeamSpeak</Polish>
+            <Italian>Cambio canale Mumble/TeamSpeak</Italian>
+            <Spanish>Cambio de canal de Mumble/TeamSpeak</Spanish>
+            <French>Changer de canal Mumble/TeamSpeak</French>
+            <German>Mumble/TeamSpeak Kanalwechsel</German>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_voipChannelName_displayName">
+            <English>Mumble/TeamSpeak Channel Name</English>
+            <Japanese>Mumble/TeamSpeak チャンネル名</Japanese>
+            <Chinese>Mumble/Teamspeak頻道名稱</Chinese>
+            <Chinesesimp>Mumble/Teamspeak频道名称</Chinesesimp>
+            <Korean>팀스피크 채널 이름</Korean>
+            <Portuguese>Nome do Canal do Mumble/TeamSpeak</Portuguese>
+            <Polish>Nazwa kanału Mumble/TeamSpeak</Polish>
+            <Italian>Nome canale Mumble/Teamspeak</Italian>
+            <Spanish>Nombre de canal de Mumble/TeamSpeak</Spanish>
+            <French>Nom du canal Mumble/TeamSpeak</French>
+            <German>Mumble/TeamSpeak Kanalname</German>
+            <Russian>Имя ТимСпик канала</Russian>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_voipChannelPassword_displayName">
+            <English>Mumble/TeamSpeak Channel Password</English>
+            <Chinese>Mumble/Teamspeak頻道密碼</Chinese>
+            <Chinesesimp>Mumble/Teamspeak频道密码</Chinesesimp>
+            <Portuguese>Senha do Canal do Mumble/TeamSpeak</Portuguese>
+            <Polish>Hasło kanału Mumble/TeamSpeak</Polish>
+            <Italian>Password canale Mumble/Teamspeak</Italian>
+            <Japanese>Mumble/TeamSpeak チャンネルのパスワード</Japanese>
+            <Spanish>Contraseña del canal de Mumble/TeamSpeak</Spanish>
+            <French>Mot de passe du canal Mumble/TeamSpeak</French>
+            <German>Mumble/TeamSpeak Kanalpasswort</German>
+            <Russian>Пароль ТимСпик канала</Russian>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_disableDesyncHint_displayName">
+            <English>Disable Gear Desync Hint</English>
+            <Spanish>Desactiva la notificación de desincronización del equipaje</Spanish>
+            <French>Désactiver la notification de désynchronisation d'équipement</French>
+            <Japanese>装備の非同期ヒントを無効化</Japanese>
+            <Czech>Vypnout upozornění o desynchronizaci vybavení</Czech>
+            <German>Desyncronisierungshinweis ausschalten</German>
+            <Italian>Disattiva le Notifiche della Desincronizzazione dell'Equipaggiamento</Italian>
+            <Korean>장비 디싱크 힌트 해제</Korean>
+            <Polish>Wyłącz hinta o desynchro</Polish>
+            <Russian>Выключить подсказку о рассинхронизации инвентаря</Russian>
+            <Chinese>關閉裝備不同步提示</Chinese>
+            <Chinesesimp>关闭装备不同步提示</Chinesesimp>
+            <Portuguese>Desabilitar Dica de Dessincronização do Equipamento</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_DefaultPTTKey">
+            <English>Active Radio Transmit</English>
+            <Spanish>Tecla de radio activa</Spanish>
+            <Czech>Aktivní klávesa rádia</Czech>
+            <German>Standard Sprechtaste</German>
+            <Japanese>使用中の無線送信キー</Japanese>
+            <Italian>Tasto Radio Attiva</Italian>
+            <French>Transmettre sur radio active</French>
+            <Korean>기본 무전 단축키</Korean>
+            <Polish>Aktywne klawisz nadawania</Polish>
+            <Russian>активное радио кнопка</Russian>
+            <Chinese>預設無線電按鍵</Chinese>
+            <Chinesesimp>预设无线电按键</Chinesesimp>
+            <Portuguese>Tecla Activo do Rádio</Portuguese>
+        </Key>
+        <Key ID="STR_ACRE_sys_core_DefaultPTTKey_description">
+            <English>Transmit on currently active radio.</English>
+            <Spanish>Utilizar la radio seleccionada actualmente para hablar</Spanish>
+            <Czech>Použít právě zvolené rádio k mluvení.</Czech>
+            <German>Auf aktivem Funkgerät übertragen.</German>
+            <Japanese>使用中の無線機で話します。</Japanese>
+            <Italian>Trasmetti sulla Radio selezionata.</Italian>
+            <French>Utilise la radio actuellement sélectionnée pour transmettre.</French>
+            <Korean>현재 선택한 무전기 사용해 대화하세요.</Korean>
+            <Polish>Użyj aktualnie wybranego radia aby nadawać.</Polish>
+            <Russian>Использовать текущее радио для разговора.</Russian>
+            <Chinese>使用目前選擇的無線電進行通話。</Chinese>
+            <Chinesesimp>使用目前选择的无线电进行通话。</Chinesesimp>
+            <Portuguese>Usar o rádio atualmente selecionado para falar.</Portuguese>
+        </Key>
         <Key ID="STR_ACRE_sys_core_AltPTTKey1">
             <English>Radio 1 Transmit (PTT 1)</English>
             <Czech>Klávesa rádia 1</Czech>
