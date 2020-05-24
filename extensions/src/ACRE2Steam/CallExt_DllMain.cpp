@@ -1,5 +1,6 @@
 /**
  * @author    Ferran Obón Santacana (Magnetar) <ferran@idi-systems.com>
+ * @author    Cliff Foster (Nou) <cliff@idi-systems.com>
  * @author    James Smith (snippers) <james@idi-systems.com>
  *
  * @copyright Copyright (c) 2020 International Development & Integration Systems LLC
@@ -14,6 +15,7 @@
 #include "mumble_plugin.hpp"
 #include "shlobj.h"
 #include "ts3_plugin.hpp"
+#include "command_options.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -40,96 +42,6 @@ void __stdcall RVExtensionVersion(char *output, int outputSize) {
     sprintf_s(output, outputSize - 1, "%s", ACRE_VERSION);
 }
 
-std::vector<std::string> split(const std::string &s, char delim) {
-    std::vector<std::string> elems;
-    std::stringstream ss(s);
-    std::string item;
-    while (std::getline(ss, item, delim)) {
-        elems.push_back(item);
-    }
-    return elems;
-}
-
-inline std::string get_path() {
-    char moduleName[MAX_PATH];
-    GetModuleFileNameA(nullptr, moduleName, MAX_PATH);
-    return std::string(moduleName);
-}
-
-std::vector<std::string> get_cmdline() {
-    std::vector<std::string> cmdline(split(GetCommandLineA(), ' '));
-
-    const std::string par_opt("-par=");
-    std::string par_path;
-    for (auto const& option : cmdline) {
-        if (option.rfind(par_opt, 0) != std::string::npos) {
-            par_path = option.substr(par_opt.length());
-            break;
-        }
-    }
-
-    // Append all options from parameter file
-    if (!par_path.empty()) {
-        std::ifstream par_file(par_path);
-
-        if (par_file.is_open()) {
-            std::string line;
-
-            std::getline(par_file, line);
-            if (line == "class Arg") { // ignore old format
-                par_file.close();
-                return cmdline;
-            }
-
-            par_file.seekg(0, par_file.beg);
-
-            while (std::getline(par_file, line)) {
-                cmdline.push_back(line);
-            }
-
-            par_file.close();
-        }
-    }
-
-    return cmdline;
-}
-
-bool has_cmdline_option(const std::string &option) {
-    for (auto const& argument : get_cmdline()) {
-        if (argument == option) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-bool skip_plugin_copy() {
-    return has_cmdline_option("-skipAcrePluginCopy");
-}
-
-bool skip_ts_plugin_copy() {
-    return has_cmdline_option("-skipAcreTSPluginCopy");
-}
-
-bool skip_mumble_plugin_copy() {
-    return has_cmdline_option("-skipAcreMumblePluginCopy");
-}
-
-std::string get_cmdline_option_value(const std::string &option) {
-    for (const auto &argument : get_cmdline()) {
-        if (argument.rfind(option, 0) == 0) {
-            return argument.substr(option.length());
-        }
-    }
-
-    return "";
-}
-
-std::string mumble_install_path() {
-    return get_cmdline_option_value("-mumblePath=");
-}
-
 void __stdcall RVExtension(char *output, int outputSize, const char *function) {
     size_t id_length = 1;
     std::string functionStr(function);
@@ -148,15 +60,19 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function) {
 
     const auto command = static_cast<SteamCommand>(std::atoi(id.c_str()));
 
-    if (skip_plugin_copy()) {
+    std::string cmd_line = std::string(GetCommandLineA());
+    idi::acre::Arguments cmd_args(cmd_line);
+    if (cmd_args.has_argument("-skipAcrePluginCopy")) {
         return;
     }
 
-    const bool skip_ts_plugin     = skip_ts_plugin_copy();
-    const bool skip_mumble_plugin = skip_mumble_plugin_copy();
+    const bool skip_ts_plugin = cmd_args.has_argument("-skipAcreTSPluginCopy");
+    const bool skip_mumble_plugin = cmd_args.has_argument("-skipAcreMumblePluginCopy");
+
+    std::string test = cmd_args.get_argument("-mumblePath");
 
     idi::acre::TS3Plugin ts3_plugin(skip_ts_plugin);
-    idi::acre::Mumble_plugin mumble_plugin(skip_mumble_plugin, mumble_install_path());
+    idi::acre::Mumble_plugin mumble_plugin(skip_mumble_plugin, cmd_args.get_argument("-mumblePath"));
 
     switch (command) {
     case SteamCommand::check: {
@@ -285,7 +201,6 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function) {
             oss << "\n";
         }
         
-
         if (!ts3_plugin.get_removed_paths().empty()) {
             oss << "The TeamSpeak 3 plugin has been removed from the following location(s):\n";
             for (const auto &path : ts3_plugin.get_removed_paths()) {
@@ -295,7 +210,6 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function) {
             oss << "\n";
         }
         
-
         if (!mumble_plugin.get_removed_paths().empty()) {
             oss << "The Mumble plugin has been removed from the following location(s):\n";
             for (const auto &path : mumble_plugin.get_removed_paths()) {
@@ -305,7 +219,6 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function) {
             oss << "\n";
         }
        
-
         oss << "If this is NOT valid, please uninstall all versions of Mumble and/or TeamSpeak 3 and reinstall both it and ACRE2 or copy the plugins "
             << "manually to your correct installation.\n\n";
         oss << "If this appears to be the correct folder(s) please remember to enable the plugin in Mumble and/or TeamSpeak 3!";
