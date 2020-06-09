@@ -1,18 +1,12 @@
+#include "Engine.h"
+#include "Log.h"
+#include "Macros.h"
+#include "MumbleClient.h"
+#include "Types.h"
 #include "compat.h"
 
-
-#include "Types.h"
-#include "Macros.h"
-
-#include "Engine.h"
-
-#include "Log.h"
-
-#include "MumbleClient.h"
-
+// Mumble Speaking callbacks
 //
-// TS3  Speaking callbacks
-// 
 void mumble_onUserTalkingStateChanged(mumble_connection_t connection, mumble_userid_t userID, talking_state_t status) {
     LOG("mumble_onUserTalkingStateChanged ENTER: %d", status);
     if (static_cast<acre::id_t>(userID) != CEngine::getInstance()->getSelf()->getId()) {
@@ -59,6 +53,7 @@ void mumble_onUserTalkingStateChanged(mumble_connection_t connection, mumble_use
                 }
             }
         }
+
         return;
     }
     TRACE("enter: [%d],[%d]", userID, status);
