@@ -28,7 +28,7 @@ void mumble_registerAPIFunctions(struct MumbleAPI api) {
     mumAPI = api;
 }
 
-mumble_error_t mumble_init(mumble_connection_t connection) {
+mumble_error_t mumble_init(uint32_t connection) {
     CEngine::getInstance()->initialize(new CMumbleClient(), new CMumbleCommandServer(), FROM_PIPENAME, TO_PIPENAME);
 
     // if PluginID was already loaded.
