@@ -28,7 +28,7 @@
 #include "updateSelf.h"
 #include "setSelectableVoiceCurve.h"
 #include "setSetting.h"
-#include "setTs3ChannelDetails.h"
+#include "setChannelDetails.h"
 #include "getVOIPServerName.h"
 #include "getVOIPChannelName.h"
 #include "getVOIPChannelUID.h"
