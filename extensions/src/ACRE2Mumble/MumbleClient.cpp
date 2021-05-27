@@ -58,6 +58,8 @@ acre::Result CMumbleClient::start(const acre::id_t id_) {
     this->setMainPTTDown(false);
     this->setRadioPTTDown(false);
     this->setIntercomPTTDown(false);
+    this->setGodPTTDown(false);
+    this->setZeusPTTDown(false);
     this->setHitTSSpeakingEvent(false);
     this->setOnRadio(false);
     this->setState(acre::State::running);
@@ -71,12 +73,11 @@ acre::Result CMumbleClient::start(const acre::id_t id_) {
 bool CMumbleClient::getVAD() {
     mumble_transmission_mode_t transmitMode;
     const mumble_error_t err = mumAPI.getLocalUserTransmissionMode(pluginID, &transmitMode);
-    if (err != ErrorCode::EC_OK) {
+    if (err != EC_OK) {
         return false;
     }
 
-	// TODO: Is this enum defined somewhere in ACRE?
-    return transmitMode == TransmissionMode::TM_VOICE_ACTIVATION;
+    return transmitMode == TM_VOICE_ACTIVATION;
 }
 
 acre::Result CMumbleClient::localStartSpeaking(const acre::Speaking speakingType_) {
@@ -91,16 +92,22 @@ acre::Result CMumbleClient::localStartSpeaking(const acre::Speaking speakingType
     const std::int32_t speakingState = this->getSpeakingState();
 
     /* Open or close the microphone. If the microphone is still active, stop direct speaking before
-     * starting the new PTT method: radio speaking. In theory this would not be needed for intercom since
+     * starting the new PTT method: radio/god speaking. In theory this would not be needed for intercom since
      * at the moment it is a direct speak with audio effect. However, it is planned to have intercoms converted
      * to components and unique IDs.
      */
-    if ((speakingType_ == acre::Speaking::radio) || (speakingType_ == acre::Speaking::intercom)) {
+    if ((speakingType_ == acre::Speaking::radio) || (speakingType_ == acre::Speaking::intercom) || (speakingType_ == acre::Speaking::god) || (speakingType_ == acre::Speaking::zeus)) {
         if (speakingType_ == acre::Speaking::radio) {
             this->setRadioPTTDown(true);
             this->setOnRadio(true);
-        } else {
+        } else if (speakingType_ == acre::Speaking::intercom) {
             this->setIntercomPTTDown(true);
+        } else if (speakingType_ == acre::Speaking::god) {
+            this->setGodPTTDown(true);
+            this->setOnRadio(true);
+        } else if (speakingType_ == acre::Speaking::zeus) {
+            this->setZeusPTTDown(true);
+            this->setOnRadio(true);
         }
 
         if (!VADactive) {
@@ -109,14 +116,8 @@ acre::Result CMumbleClient::localStartSpeaking(const acre::Speaking speakingType
             } else {
                 stopDirectSpeaking = true;
             }
-        } else if (VADactive && (speakingState != TalkingState::PASSIVE) && (speakingState != TalkingState::INVALID)) {
+        } else if (VADactive && (speakingState != PASSIVE) && (speakingState != INVALID)) {
             stopDirectSpeaking = true;
-        }
-    }
-
-    if ((speakingType_ == acre::Speaking::god) || (speakingType_ == acre::Speaking::zeus)) {
-        if (!VADactive) {
-            this->microphoneOpen(true);
         }
     }
 
@@ -135,11 +136,10 @@ acre::Result CMumbleClient::localStopSpeaking(const acre::Speaking speakingType_
         case acre::Speaking::direct:
             break;
         case acre::Speaking::god:
-            [[fallthrough]];
+            this->setGodPTTDown(false);
+            break;
         case acre::Speaking::zeus:
-            if (!VADactive) {
-                this->microphoneOpen(false);
-            }
+            this->setZeusPTTDown(false);
             break;
         case acre::Speaking::radio:
             this->setRadioPTTDown(false);
@@ -150,6 +150,8 @@ acre::Result CMumbleClient::localStopSpeaking(const acre::Speaking speakingType_
         case acre::Speaking::unknown:
             this->setRadioPTTDown(false);
             this->setIntercomPTTDown(false);
+            this->setGodPTTDown(false);
+            this->setZeusPTTDown(false);
             break;
         default:
             break;
@@ -157,11 +159,13 @@ acre::Result CMumbleClient::localStopSpeaking(const acre::Speaking speakingType_
 
     if (this->getOnRadio()) {
         if (!VADactive) {
-            if ((speakingType_ == acre::Speaking::radio) && this->getDirectFirst()) {
+            if (((speakingType_ == acre::Speaking::radio) || (speakingType_ == acre::Speaking::god) || (speakingType_ == acre::Speaking::zeus)) && this->getDirectFirst()) {
                 this->setOnRadio(false);
                 resendDirectSpeaking = true;
             } else {
-                if (!CEngine::getInstance()->getClient()->getMainPTTDown()) {
+                if ((!CEngine::getInstance()->getClient()->getMainPTTDown())
+                      && (!CEngine::getInstance()->getClient()->getGodPTTDown())
+                      && (!CEngine::getInstance()->getClient()->getZeusPTTDown())) {
                     this->microphoneOpen(false);
                 } else {
                     resendDirectSpeaking = true;
@@ -170,8 +174,8 @@ acre::Result CMumbleClient::localStopSpeaking(const acre::Speaking speakingType_
         } else {
             this->setOnRadio(false);
             const std::int32_t speakingState = this->getSpeakingState();
-            
-            if ((speakingState != TalkingState::PASSIVE) && (speakingState != TalkingState::INVALID)) {
+
+            if ((speakingState != PASSIVE) && (speakingState != INVALID)) {
                 resendDirectSpeaking = true;
             }
         }
@@ -183,7 +187,7 @@ acre::Result CMumbleClient::localStopSpeaking(const acre::Speaking speakingType_
             } else {
                 resendDirectSpeaking = true;
             }
-        } else if ((speakingState != TalkingState::PASSIVE) && (speakingState != TalkingState::INVALID)) {
+        } else if ((speakingState != PASSIVE) && (speakingState != INVALID)) {
             resendDirectSpeaking = true;
         }
     }
@@ -232,7 +236,7 @@ std::string CMumbleClient::getTempFilePath(void) {
 
 acre::Result CMumbleClient::microphoneOpen(bool status_) {
     const mumble_error_t res = mumAPI.requestMicrophoneActivationOvewrite(pluginID, status_);
-    if (res != ErrorCode::EC_OK) {
+    if (res != EC_OK) {
         if (status_) {
             LOG("Error toggling PTT Open\n");
         } else {
@@ -317,11 +321,13 @@ uint64_t CMumbleClient::findChannelByNames(std::vector<std::string> details_) {
 
         for (std::size_t idx = 0U; idx < channelCount; idx++) {
             channelId         = *channelList + idx;
-            char *channelName = nullptr;
+            const char *channelName = nullptr;
 
             if (mumAPI.getChannelName(pluginID, activeConnection, channelId, &channelName) == STATUS_OK) {
-				// TODO: Does std::string take care of deleting the allocated name?
-                std::string channelNameString(channelName);
+                // Copy the channel name into a std::string and then get rid of the Mumble resource again
+				std::string channelNameString(channelName);
+				mumAPI.freeMemory(pluginID, (void *) channelName);
+
                 if (channelNameString.find(default_mumble_channel) != -1 || (!details_.at(0).empty() && channelNameString == name)) {
                     if (channelNameString == default_mumble_channel) {
                         defaultChannelId = channelId;
