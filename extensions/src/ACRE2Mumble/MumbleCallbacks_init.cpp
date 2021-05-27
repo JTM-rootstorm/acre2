@@ -25,8 +25,9 @@ void mumble_registerAPIFunctions(void *apiStruct) {
 mumble_error_t mumble_init(mumble_plugin_id_t id) {
     pluginID = id;
 
-    // TODO: Is initializing the active server connection required at this point?
-    // If so it must be done via an API call
+    if (mumAPI.getActiveServerConnection(pluginID, &activeConnection) != EC_OK) {
+        activeConnection = -1;
+    }
 
     CEngine::getInstance()->initialize(new CMumbleClient(), new CMumbleCommandServer(), FROM_PIPENAME, TO_PIPENAME);
 
