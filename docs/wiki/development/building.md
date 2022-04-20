@@ -121,7 +121,7 @@ To start the game using this build, you can use the following modline:
 -mod=@CBA_A3;idi\acre
 ```
 
-You will also need `acre_x64.dll` and `ACRE2Arma_x64.dll` (or `acre.dll` and `ACRE2Arma.dll` for 32-bit) placed in `idi\acre` folder. You can obtain those from last release or [build them yourself](building-extensions). TeamSpeak plugin is not required for basic operation, however the `plugins` folder may also be placed in `idi\acre` folder.
+You will also need `acre_x64.dll` and `ACRE2Arma_x64.dll` (or `acre.dll` and `ACRE2Arma.dll` for 32-bit) placed in `idi\acre` folder. You can obtain those from last release or [build them yourself](building-extensions). Mumble/TeamSpeak plugin is not required for basic operation, however the `plugins` folder may also be placed in `idi\acre` folder.
 
 ### Create a Release Build
 
