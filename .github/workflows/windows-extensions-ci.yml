@@ -1,0 +1,97 @@
+name: Windows Extensions CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - mumble-plugin
+      - ci/**
+      - rebase/**
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 extensions
+    runs-on: windows-2022
+
+    env:
+      BUILD_DIR: extensions\vcproj64
+      CONFIGURATION: RelWithDebInfo
+      ACRE_MSBUILD_TARGETS: 'ACRE2Arma\acre;ACRE2Arma\arma2ts;ACRE2\ACRE2Steam;ACRE2\ACRE2TS'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Install DirectX SDK
+        shell: pwsh
+        run: |
+          choco install directx-sdk -y --no-progress
+
+          $dxsdk = "C:\Program Files (x86)\Microsoft DirectX SDK (June 2010)"
+          if (!(Test-Path "$dxsdk\Include") -or !(Test-Path "$dxsdk\Lib\x64")) {
+            throw "DirectX SDK install did not produce expected Include/Lib/x64 folders"
+          }
+
+          "DXSDK_DIR=$dxsdk\" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "DXSDK_DIR=$dxsdk\"
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:BUILD_DIR | Out-Null
+          Push-Location $env:BUILD_DIR
+          cmake .. -A x64
+          Pop-Location
+
+      - name: Build extensions
+        shell: pwsh
+        run: |
+          Push-Location $env:BUILD_DIR
+          msbuild ACRE.sln /m "/t:$env:ACRE_MSBUILD_TARGETS" "/p:Configuration=$env:CONFIGURATION"
+          Pop-Location
+
+      - name: Stage artifacts
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\windows-x64 | Out-Null
+
+          $stagedAny = $false
+          $copyRoots = @(
+            @{ Source = "extensions\build\win64"; Target = "dist\windows-x64\build-win64" },
+            @{ Source = "plugin"; Target = "dist\windows-x64\plugin" },
+            @{ Source = "extensions\plugin"; Target = "dist\windows-x64\plugin" },
+            @{ Source = "symbols"; Target = "dist\windows-x64\symbols" },
+            @{ Source = "extensions\symbols"; Target = "dist\windows-x64\symbols" }
+          )
+
+          foreach ($copyRoot in $copyRoots) {
+            if (Test-Path $copyRoot.Source) {
+              Copy-Item -Recurse -Force $copyRoot.Source $copyRoot.Target
+              $stagedAny = $true
+            }
+          }
+
+          if (!$stagedAny) {
+            "No build artifacts were found to stage." | Out-File dist\windows-x64\NO_ARTIFACTS.txt
+          }
+
+          Get-ChildItem -Recurse dist\windows-x64 | Select-Object FullName, Length
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: acre2-windows-x64-${{ github.sha }}
+          path: dist/windows-x64
+          retention-days: 14
