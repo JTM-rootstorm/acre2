@@ -21,6 +21,8 @@ jobs:
     env:
       BUILD_DIR: extensions\vcproj64
       CONFIGURATION: RelWithDebInfo
+      DIST_ROOT: dist\acre2-windows-x64
+      LOG_DIR: dist\acre2-windows-x64\logs
       ACRE_MSBUILD_TARGETS: 'ACRE2Arma\acre;ACRE2Arma\arma2ts;ACRE2\ACRE2Steam;ACRE2\ACRE2TS;ACRE2\ACRE2Mumble'
 
     steps:
@@ -49,49 +51,113 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force $env:BUILD_DIR | Out-Null
+          New-Item -ItemType Directory -Force $env:LOG_DIR | Out-Null
           Push-Location $env:BUILD_DIR
-          cmake .. -A x64
+          cmake .. -A x64 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\$env:LOG_DIR\cmake-configure.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
       - name: Build extensions
         shell: pwsh
         run: |
           Push-Location $env:BUILD_DIR
-          msbuild ACRE.sln /m "/t:$env:ACRE_MSBUILD_TARGETS" "/p:Configuration=$env:CONFIGURATION"
+          msbuild ACRE.sln /m "/t:$env:ACRE_MSBUILD_TARGETS" "/p:Configuration=$env:CONFIGURATION" 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\$env:LOG_DIR\msbuild.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
       - name: Stage artifacts
         if: always()
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist\windows-x64 | Out-Null
+          New-Item -ItemType Directory -Force "$env:DIST_ROOT\dlls" | Out-Null
+          New-Item -ItemType Directory -Force "$env:DIST_ROOT\plugin\ts3" | Out-Null
+          New-Item -ItemType Directory -Force "$env:DIST_ROOT\plugin\mumble" | Out-Null
+          New-Item -ItemType Directory -Force "$env:DIST_ROOT\symbols" | Out-Null
+          New-Item -ItemType Directory -Force "$env:DIST_ROOT\logs" | Out-Null
 
           $stagedAny = $false
-          $copyRoots = @(
-            @{ Source = "extensions\build\win64"; Target = "dist\windows-x64\build-win64" },
-            @{ Source = "plugin"; Target = "dist\windows-x64\plugin" },
-            @{ Source = "extensions\plugin"; Target = "dist\windows-x64\plugin" },
-            @{ Source = "symbols"; Target = "dist\windows-x64\symbols" },
-            @{ Source = "extensions\symbols"; Target = "dist\windows-x64\symbols" }
+
+          $rootDlls = @(
+            "acre_x64.dll",
+            "ACRE2Arma_x64.dll",
+            "ACRE2Steam_x64.dll",
+            "acre.dll",
+            "ACRE2Arma.dll",
+            "ACRE2Steam.dll"
           )
 
-          foreach ($copyRoot in $copyRoots) {
-            if (Test-Path $copyRoot.Source) {
-              Copy-Item -Recurse -Force $copyRoot.Source $copyRoot.Target
+          foreach ($dll in $rootDlls) {
+            if (Test-Path $dll) {
+              Copy-Item -Force $dll "$env:DIST_ROOT\dlls\"
+              $stagedAny = $true
+            }
+          }
+
+          if (Test-Path "extensions\build\win64") {
+            Copy-Item -Recurse -Force "extensions\build\win64\*" "$env:DIST_ROOT\dlls\"
+            $stagedAny = $true
+          }
+
+          $pluginRoots = @("plugin", "extensions\plugin")
+          foreach ($pluginRoot in $pluginRoots) {
+            if (Test-Path "$pluginRoot\ts3") {
+              Copy-Item -Recurse -Force "$pluginRoot\ts3\*" "$env:DIST_ROOT\plugin\ts3\"
+              $stagedAny = $true
+            }
+            if (Test-Path "$pluginRoot\mumble") {
+              Copy-Item -Recurse -Force "$pluginRoot\mumble\*" "$env:DIST_ROOT\plugin\mumble\"
+              $stagedAny = $true
+            }
+          }
+
+          $symbolRoots = @("symbols", "extensions\symbols")
+          foreach ($symbolRoot in $symbolRoots) {
+            if (Test-Path $symbolRoot) {
+              Copy-Item -Recurse -Force "$symbolRoot\*" "$env:DIST_ROOT\symbols\"
               $stagedAny = $true
             }
           }
 
           if (!$stagedAny) {
-            "No build artifacts were found to stage." | Out-File dist\windows-x64\NO_ARTIFACTS.txt
+            "No build artifacts were found to stage." | Out-File "$env:DIST_ROOT\NO_ARTIFACTS.txt"
           }
 
-          Get-ChildItem -Recurse dist\windows-x64 | Select-Object FullName, Length
+          $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'")
+          @"
+          # ACRE2 Windows x64 Test Artifact
+
+          Branch: $env:GITHUB_REF_NAME
+          Commit: $env:GITHUB_SHA
+          Build date: $buildDate
+          Workflow: $env:GITHUB_WORKFLOW
+          Run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
+
+          This artifact is unsigned and is intended for Windows testing only.
+
+          ## Layout
+
+          - `dlls/` contains Arma and Steam extension DLLs plus raw build outputs.
+          - `plugin/ts3/` contains the TeamSpeak plugin DLL when built.
+          - `plugin/mumble/` contains the Mumble plugin DLL when built.
+          - `symbols/` contains PDB files for debugging.
+          - `logs/` contains CMake and MSBuild logs.
+
+          ## Manual Copy Hints
+
+          - Copy Arma extension DLLs from `dlls/` into the ACRE2 mod folder used by your test install.
+          - Copy TeamSpeak plugin files from `plugin/ts3/` into the TeamSpeak plugin location for TS testing.
+          - Copy Mumble plugin files from `plugin/mumble/` into the Mumble plugin location for Mumble testing.
+          - Keep `symbols/` and `logs/` with any bug report.
+
+          Report the commit SHA, workflow run URL, Arma RPT, voice-client logs, and plugin logs with failures.
+          "@ | Set-Content -Path "$env:DIST_ROOT\README_TESTING.md"
+
+          Get-ChildItem -Recurse $env:DIST_ROOT | Select-Object FullName, Length
 
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: acre2-windows-x64-${{ github.sha }}
-          path: dist/windows-x64
+          path: dist/acre2-windows-x64
           retention-days: 14
