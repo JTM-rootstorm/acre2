@@ -214,7 +214,53 @@ acre::Result CMumbleClient::playSound(std::string path_, acre::vec3_fp32_t posit
 }
 
 std::string CMumbleClient::getUniqueId() {
-    return "not used";
+    const char *serverHash = nullptr;
+    std::string serverHashString;
+
+    if ((activeConnection != invalid_mumble_channel) && (mumAPI.getServerHash(pluginID, activeConnection, &serverHash) == MUMBLE_STATUS_OK)) {
+        if (serverHash) {
+            serverHashString = std::string(serverHash);
+            mumAPI.freeMemory(pluginID, serverHash);
+        }
+    }
+
+    return serverHashString;
+}
+
+std::string CMumbleClient::getServerName(void) {
+    return "";
+}
+
+std::string CMumbleClient::getChannelName(void) {
+    mumble_userid_t clientId                  = 0;
+    mumble_channelid_t currentChannelId       = invalid_mumble_channel;
+    const char *channelName                   = nullptr;
+    std::string channelNameString;
+
+    if ((activeConnection != invalid_mumble_channel) &&
+        (mumAPI.getLocalUserID(pluginID, activeConnection, &clientId) == MUMBLE_STATUS_OK) &&
+        (mumAPI.getChannelOfUser(pluginID, activeConnection, clientId, &currentChannelId) == MUMBLE_STATUS_OK) &&
+        (mumAPI.getChannelName(pluginID, activeConnection, currentChannelId, &channelName) == MUMBLE_STATUS_OK)) {
+        if (channelName) {
+            channelNameString = std::string(channelName);
+            mumAPI.freeMemory(pluginID, channelName);
+        }
+    }
+
+    return channelNameString;
+}
+
+std::string CMumbleClient::getChannelUniqueID(void) {
+    mumble_userid_t clientId            = 0;
+    mumble_channelid_t currentChannelId = invalid_mumble_channel;
+
+    if ((activeConnection != invalid_mumble_channel) &&
+        (mumAPI.getLocalUserID(pluginID, activeConnection, &clientId) == MUMBLE_STATUS_OK) &&
+        (mumAPI.getChannelOfUser(pluginID, activeConnection, clientId, &currentChannelId) == MUMBLE_STATUS_OK)) {
+        return std::to_string(currentChannelId);
+    }
+
+    return "";
 }
 
 std::string CMumbleClient::getConfigFilePath(void) {
