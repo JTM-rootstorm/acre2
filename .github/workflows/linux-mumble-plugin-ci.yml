@@ -1,0 +1,85 @@
+name: Linux Mumble Plugin CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mumble-plugin
+      - linux-mumble-port
+      - codex-linux-mumble-port
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-mumble:
+    name: Build native Linux Mumble plugin
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libtbb-dev
+
+      - name: Build Linux Mumble plugin
+        run: ./scripts/local_linux_mumble_build.sh
+
+      - name: Locate plugin
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+          so_path="$(find build/linux-mumble -type f \( -name '*mumble*.so' -o -name 'acre2*.so' \) | head -n 1 || true)"
+          if [[ -z "$so_path" ]]; then
+            echo "No Linux Mumble .so found" >&2
+            find build/linux-mumble -type f | sort >&2 || true
+            exit 1
+          fi
+          echo "so_path=$so_path" >> "$GITHUB_OUTPUT"
+          echo "Found plugin: $so_path"
+
+      - name: Check exported symbols
+        run: ./scripts/check_mumble_plugin_exports.sh "${{ steps.locate.outputs.so_path }}"
+
+      - name: Linkage report
+        run: |
+          ldd "${{ steps.locate.outputs.so_path }}" || true
+          readelf -Ws "${{ steps.locate.outputs.so_path }}" | grep mumble_ || true
+
+      - name: Stage artifact
+        run: |
+          mkdir -p dist/linux-mumble
+          cp "${{ steps.locate.outputs.so_path }}" dist/linux-mumble/
+          cat > dist/linux-mumble/BUILD_INFO.txt <<EOF
+          repo=${{ github.repository }}
+          ref=${{ github.ref }}
+          sha=${{ github.sha }}
+          runner=ubuntu-24.04
+          cmake=$(cmake --version | head -n1)
+          compiler=$(c++ --version | head -n1)
+          EOF
+          cat > dist/linux-mumble/INSTALL.txt <<EOF
+          Copy acre2_mumble_plugin.so into your user Mumble plugin directory, restart Mumble, and enable the plugin.
+          Run Mumble from a terminal while testing so plugin logs and loader errors are visible.
+          EOF
+          tar -czf acre2-linux-mumble-x64.tar.gz -C dist/linux-mumble .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: acre2-linux-mumble-x64-${{ github.sha }}
+          path: acre2-linux-mumble-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14

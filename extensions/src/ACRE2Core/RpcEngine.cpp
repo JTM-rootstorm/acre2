@@ -1,5 +1,3 @@
-#pragma once
-
 #include "compat.h"
 #include "RpcEngine.h"
 #include "IRpcFunction.h"

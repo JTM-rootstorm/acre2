@@ -1,5 +1,7 @@
 #include "MumbleEventLoop.h"
 
+#include <stdexcept>
+
 namespace acre {
 
     MumbleEventLoop& MumbleEventLoop::getInstance() {

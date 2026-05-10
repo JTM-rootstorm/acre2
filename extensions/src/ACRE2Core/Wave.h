@@ -1,10 +1,15 @@
 #pragma once
 
+#include "compat.h"
+#ifdef _WIN32
 #include <Windows.h>
 #include <SDKDDKVer.h>
-#include <stdio.h>
-#include <tchar.h>
 #include "Mmsystem.h"
+#endif
+#include <stdio.h>
+#ifdef _WIN32
+#include <tchar.h>
+#endif
 #include <string>
 
 

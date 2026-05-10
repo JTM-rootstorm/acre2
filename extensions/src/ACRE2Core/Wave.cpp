@@ -1,6 +1,8 @@
+#ifdef _WIN32
 #include <SDKDDKVer.h>
-#include <stdio.h>
 #include <tchar.h>
+#endif
+#include <stdio.h>
 #include "Wave.h"
 #include "math.h"
 #include <fstream>
@@ -89,4 +91,3 @@ BOOL CWave::Load(std::string wavFile)
     
     return bResult;
 }
-

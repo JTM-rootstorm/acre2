@@ -2,6 +2,7 @@
 
 #include "compat.h"
 #include "Macros.h"
+#include "Types.h"
 
 class IMessage
 {

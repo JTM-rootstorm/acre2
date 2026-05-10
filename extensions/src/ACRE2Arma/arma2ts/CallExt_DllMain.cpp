@@ -9,12 +9,14 @@
 #include <algorithm>
 #include "shlobj.h"
 #include "Shlwapi.h"
+#include <ws2tcpip.h>
 #include <algorithm> 
 #include <functional> 
 #include <cctype>
 #include <locale>
 
 #pragma comment(lib, "shlwapi.lib")
+#pragma comment(lib, "ws2_32.lib")
 
 #define PIPE_COMMAND_OPEN    0
 #define PIPE_COMMAND_CLOSE    1
@@ -28,12 +30,148 @@
 
 HANDLE    writeHandle = INVALID_HANDLE_VALUE;
 HANDLE    readHandle = INVALID_HANDLE_VALUE;
+SOCKET    socketHandle = INVALID_SOCKET;
 
-BOOL writeConnected, readConnected;
+BOOL writeConnected, readConnected, socketConnected, socketTransportSelected;
 
 
 
 void ClosePipe();
+
+bool IsWineProcess() {
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    return ntdll != NULL && GetProcAddress(ntdll, "wine_get_version") != NULL;
+}
+
+unsigned short GetSocketIpcPort() {
+    char portBuffer[16] = {};
+    const DWORD length = GetEnvironmentVariableA("ACRE2_IPC_PORT", portBuffer, sizeof(portBuffer));
+    if (length == 0 || length >= sizeof(portBuffer)) {
+        return 19141;
+    }
+
+    const int parsed = atoi(portBuffer);
+    if (parsed <= 0 || parsed > 65535) {
+        return 19141;
+    }
+    return static_cast<unsigned short>(parsed);
+}
+
+bool SocketWriteFrame(const char *payload, const size_t length) {
+    if (socketHandle == INVALID_SOCKET) {
+        return false;
+    }
+
+    const uint32_t networkLength = htonl(static_cast<uint32_t>(length));
+    if (send(socketHandle, reinterpret_cast<const char *>(&networkLength), sizeof(networkLength), 0) != sizeof(networkLength)) {
+        return false;
+    }
+
+    size_t sent = 0;
+    while (sent < length) {
+        const int count = send(socketHandle, payload + sent, static_cast<int>(length - sent), 0);
+        if (count <= 0) {
+            return false;
+        }
+        sent += static_cast<size_t>(count);
+    }
+
+    return true;
+}
+
+bool SocketReadFrame(std::string &payload) {
+    if (socketHandle == INVALID_SOCKET) {
+        return false;
+    }
+
+    fd_set readSet;
+    FD_ZERO(&readSet);
+    FD_SET(socketHandle, &readSet);
+    timeval timeout{};
+    timeout.tv_sec = 0;
+    timeout.tv_usec = 0;
+    const int ready = select(0, &readSet, NULL, NULL, &timeout);
+    if (ready <= 0) {
+        payload = "_JERR_NULL";
+        return true;
+    }
+
+    uint32_t networkLength = 0;
+    char *lengthBytes = reinterpret_cast<char *>(&networkLength);
+    size_t received = 0;
+    while (received < sizeof(networkLength)) {
+        const int count = recv(socketHandle, lengthBytes + received, sizeof(networkLength) - received, 0);
+        if (count <= 0) {
+            return false;
+        }
+        received += static_cast<size_t>(count);
+    }
+
+    const uint32_t length = ntohl(networkLength);
+    if (length == 0 || length > 1024 * 1024) {
+        return false;
+    }
+
+    payload.assign(length, '\0');
+    received = 0;
+    while (received < payload.size()) {
+        const int count = recv(socketHandle, &payload[received], static_cast<int>(payload.size() - received), 0);
+        if (count <= 0) {
+            return false;
+        }
+        received += static_cast<size_t>(count);
+    }
+
+    return true;
+}
+
+bool OpenSocketTransport() {
+    if (socketConnected) {
+        return true;
+    }
+
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
+        return false;
+    }
+
+    socketHandle = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (socketHandle == INVALID_SOCKET) {
+        WSACleanup();
+        return false;
+    }
+
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(GetSocketIpcPort());
+    inet_pton(AF_INET, "127.0.0.1", &address.sin_addr);
+
+    if (connect(socketHandle, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == SOCKET_ERROR) {
+        closesocket(socketHandle);
+        socketHandle = INVALID_SOCKET;
+        WSACleanup();
+        return false;
+    }
+
+    socketConnected = TRUE;
+    socketTransportSelected = TRUE;
+    const char handshake[] = "ACRE2_IPC_HELLO 1";
+    SocketWriteFrame(handshake, strlen(handshake));
+    Sleep(50);
+    std::string handshakeResponse;
+    SocketReadFrame(handshakeResponse);
+    return true;
+}
+
+void CloseSocketTransport() {
+    if (socketHandle != INVALID_SOCKET) {
+        closesocket(socketHandle);
+        socketHandle = INVALID_SOCKET;
+    }
+    socketConnected = FALSE;
+    socketTransportSelected = FALSE;
+    WSACleanup();
+}
 
 extern "C" {
     __declspec (dllexport) void __stdcall RVExtensionVersion(char *output, int outputSize);
@@ -151,6 +289,15 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function)
     switch(command) {
         
         case PIPE_COMMAND_WRITE: {
+            if (socketTransportSelected) {
+                if (socketConnected && params.length() > 0 && SocketWriteFrame(params.c_str(), params.length())) {
+                    strncpy(output, "1", outputSize);
+                } else {
+                    ClosePipe();
+                    strncpy(output, "0", outputSize);
+                }
+                return;
+            }
             if (writeConnected) {
                 if (params.length() > 0) {
                     DWORD cbWritten;
@@ -185,6 +332,16 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function)
             return;
         }
         case PIPE_COMMAND_READ: {
+            if (socketTransportSelected) {
+                std::string frame;
+                if (socketConnected && SocketReadFrame(frame)) {
+                    strncpy(output, frame.c_str(), outputSize);
+                } else {
+                    ClosePipe();
+                    strncpy(output, "_JERR_FALSE", outputSize);
+                }
+                return;
+            }
             if (readConnected) {
                 DWORD cbRead;
                 constexpr size_t read_length = 4097U;
@@ -233,6 +390,12 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function)
                 ClosePipe();
                 //Sleep(100);
             }
+
+            if (IsWineProcess() && OpenSocketTransport()) {
+                strncpy(output, "1", outputSize);
+                return;
+            }
+
             std::string fromPipeName = FROM_PIPENAME_TS;
             std::string toPipeName = TO_PIPENAME_TS;
             
@@ -351,6 +514,7 @@ void __stdcall RVExtension(char *output, int outputSize, const char *function)
 }
 
 void ClosePipe() {
+    CloseSocketTransport();
 
     if (writeHandle != INVALID_HANDLE_VALUE) {
         FlushFileBuffers(writeHandle);
@@ -375,6 +539,8 @@ void Init(void) {
     //LOG("* Logging engine initialized.");
     writeConnected = FALSE;
     readConnected = FALSE;
+    socketConnected = FALSE;
+    socketTransportSelected = FALSE;
 }
 
 void Cleanup(void) {

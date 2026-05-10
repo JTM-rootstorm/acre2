@@ -7,11 +7,13 @@
 #include "Log.h"
 
 #include <cmath>
-#pragma comment(lib, "x3daudio.lib")
-#pragma comment(lib, "xaudio2.lib")
 
 #define MAX_FALLOFF_DISTANCE    75
 #define MAX_FALLOFF_RANGE        150
+
+#if ACRE_ENABLE_DIRECTX
+#pragma comment(lib, "x3daudio.lib")
+#pragma comment(lib, "xaudio2.lib")
 
 static const X3DAUDIO_CONE Listener_DirectionalCone = { X3DAUDIO_PI*5.0f/6.0f, X3DAUDIO_PI*11.0f/6.0f, 1.0f, 0.75f, 0.0f, 0.25f, 0.708f, 1.0f };
 
@@ -197,11 +199,11 @@ acre::Result CFilterPosition::process(short* samples, int sampleCount, int chann
     return acre::Result::ok;
 }
 
-X3DAUDIO_VECTOR CFilterPosition::getUpVector(X3DAUDIO_VECTOR inVector) {
+AcrePositionVector CFilterPosition::getUpVector(AcrePositionVector inVector) {
     float elev = asin(inVector.y)+1.5707963268f;
     float dir = atan2(inVector.x, inVector.z);
 
-    X3DAUDIO_VECTOR outVector;
+    AcrePositionVector outVector;
 
     outVector.x = cos(elev)*sin(dir);
     outVector.y = sin(elev);
@@ -214,11 +216,71 @@ CFilterPosition::CFilterPosition(void)
 {
     CoInitializeEx(NULL, NULL);
     this->p_IsInitialized = FALSE;
+    LOG("X3DAudio backend active");
 }
 
 CFilterPosition::~CFilterPosition(void) {
     CoUninitialize();
 }
+#else
+acre::Result CFilterPosition::process(short *samples, int sampleCount, int channels, const unsigned int speakerMask, CSoundMixdownEffect *params) {
+    (void)speakerMask;
+
+    if (!this->p_IsInitialized) {
+        LOG("Fallback stereo panner active");
+        this->p_IsInitialized = TRUE;
+    }
+
+    if (CAcreSettings::getInstance()->getDisablePosition() || samples == nullptr || params == nullptr || channels <= 0) {
+        return acre::Result::ok;
+    }
+
+    const float listenerX = CEngine::getInstance()->getSelf()->getWorldPosition().x;
+    const float listenerY = CEngine::getInstance()->getSelf()->getWorldPosition().y;
+    const float listenerZ = CEngine::getInstance()->getSelf()->getWorldPosition().z;
+    const float dx = params->getParam("speakerPosX") - listenerX;
+    const float dy = params->getParam("speakerPosY") - listenerY;
+    const float dz = params->getParam("speakerPosZ") - listenerZ;
+    const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+    float attenuation = std::max(0.0f, 1.0f - (distance / MAX_FALLOFF_RANGE));
+    if (distance < MAX_FALLOFF_DISTANCE) {
+        attenuation = 1.0f;
+    }
+
+    const float pan = std::max(-1.0f, std::min(1.0f, dx / std::max(distance, 1.0f)));
+    const float left = std::max(0.0f, std::min(1.0f, (1.0f - pan) * 0.5f)) * attenuation;
+    const float right = std::max(0.0f, std::min(1.0f, (1.0f + pan) * 0.5f)) * attenuation;
+
+    for (int x = 0; x < sampleCount * channels; x += channels) {
+        samples[x] = static_cast<short>(samples[x] * left);
+        if (channels > 1) {
+            samples[x + 1] = static_cast<short>(samples[x + 1] * right);
+        }
+        for (int channel = 2; channel < channels; ++channel) {
+            samples[x + channel] = static_cast<short>(samples[x + channel] * attenuation);
+        }
+    }
+
+    return acre::Result::ok;
+}
+
+AcrePositionVector CFilterPosition::getUpVector(AcrePositionVector inVector) {
+    const float elev = asin(inVector.y) + 1.5707963268f;
+    const float dir = atan2(inVector.x, inVector.z);
+
+    AcrePositionVector outVector{};
+    outVector.x = cos(elev) * sin(dir);
+    outVector.y = sin(elev);
+    outVector.z = cos(elev) * cos(dir);
+    return outVector;
+}
+
+CFilterPosition::CFilterPosition(void) {
+    this->p_IsInitialized = FALSE;
+}
+
+CFilterPosition::~CFilterPosition(void) = default;
+#endif
 
 /*
 #define TS_SPEAKER_FRONT_LEFT              0x1

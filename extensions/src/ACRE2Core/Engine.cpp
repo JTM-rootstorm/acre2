@@ -1,5 +1,9 @@
 #include "Engine.h"
+#if ACRE_ENABLE_SOCKET_IPC
+#include "SocketIpcServer.h"
+#else
 #include "NamedPipeServer.h"
+#endif
 #include "AcreSettings.h"
 
 #include "getClientID.h"
@@ -33,26 +37,62 @@
 #include "getVOIPChannelName.h"
 #include "getVOIPChannelUID.h"
 #include "getVOIPServerUID.h"
+#ifdef _WIN32
 #include <shlobj.h>
+#else
+#include <cstdlib>
+#include <filesystem>
+#endif
+
+namespace {
+std::string acrePathJoin(const std::string &directory, const std::string &file) {
+#ifdef _WIN32
+    return directory + "\\" + file;
+#else
+    return directory + "/" + file;
+#endif
+}
+
+std::string acreDefaultLogPath() {
+#ifdef _WIN32
+    std::string acrePluginLog{"acre2_plugin.log"};
+    std::array<char, MAX_PATH> appDataPath{""};
+    if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, appDataPath.data()))) {
+        acrePluginLog = std::string(appDataPath.data()) + "\\Arma 3\\" + acrePluginLog;
+    }
+    return acrePluginLog;
+#else
+    const char *stateHome = std::getenv("XDG_STATE_HOME");
+    std::filesystem::path logDir = stateHome ? std::filesystem::path(stateHome) / "acre2" : std::filesystem::temp_directory_path() / "acre2";
+    std::error_code ec;
+    std::filesystem::create_directories(logDir, ec);
+    return (logDir / "acre2_plugin.log").string();
+#endif
+}
+}
 
 acre::Result CEngine::initialize(IClient *client, IServer *externalServer, std::string fromPipeName, std::string toPipeName) {
 
     if (!g_Log) {
-        std::string acrePluginLog{"acre2_plugin.log"};
-        std::array<char, MAX_PATH> appDataPath{""};
-        if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, appDataPath.data()))) {
-            acrePluginLog = std::string(appDataPath.data()) + "\\Arma 3\\" + acrePluginLog;
-        }
+        const std::string acrePluginLog = acreDefaultLogPath();
         g_Log = (Log *) new Log(acrePluginLog.c_str());
         LOG("* Logging engine initialized.");
     }
-    LOG("Configuration Path: {%s\\acre2.ini}", client->getConfigFilePath().c_str());
-    CAcreSettings::getInstance()->load(client->getConfigFilePath() + "\\acre2.ini");
+    LOG("Configuration Path: {%s}", acrePathJoin(client->getConfigFilePath(), "acre2.ini").c_str());
+    CAcreSettings::getInstance()->load(acrePathJoin(client->getConfigFilePath(), "acre2.ini"));
 
     this->setClient(client);
     this->setExternalServer(externalServer);
 
+#if ACRE_ENABLE_SOCKET_IPC
+    (void)fromPipeName;
+    (void)toPipeName;
+    this->m_GameServer = new CSocketIpcServer();
+    LOG("Socket IPC transport selected");
+#else
     this->m_GameServer = new CNamedPipeServer(fromPipeName, toPipeName);
+    LOG("Windows named-pipe IPC transport selected");
+#endif
     this->m_SoundEngine = new CSoundEngine();
     this->m_RpcEngine = new CRpcEngine();
     //this->m_KeyHandlerEngine = new CKeyHandlerEngine();

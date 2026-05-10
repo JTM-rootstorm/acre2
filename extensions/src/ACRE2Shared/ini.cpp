@@ -11,6 +11,7 @@ http://code.google.com/p/inih/
 #include <ctype.h>
 #include <string.h>
 
+#include "compat.h"
 
 #include "ini.h"
 

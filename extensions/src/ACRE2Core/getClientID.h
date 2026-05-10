@@ -5,7 +5,9 @@
 #include "Macros.h"
 #include "Log.h"
 #include "IRpcFunction.h"
+#ifdef _WIN32
 #include <sddl.h>
+#endif
 
 #include "IServer.h"
 #include "Engine.h"

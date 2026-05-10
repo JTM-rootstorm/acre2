@@ -6,7 +6,24 @@ acre_set_linker_options()
 
 file(GLOB SOURCES *.h *.hpp *.c *.cpp)
 file(GLOB DSP_SOURCES DspFilters/*.h DspFilters/*.hpp DspFilters/*.c DspFilters/*.cpp)
+if(NOT WIN32)
+    list(REMOVE_ITEM SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/NamedPipeServer.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/NamedPipeServer.h")
+else()
+    list(REMOVE_ITEM SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/SocketIpcServer.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/SocketIpcServer.h")
+endif()
 
 add_library( ${ACRE_NAME} STATIC ${SOURCES} ${GLOBAL_SOURCES} ${DSP_SOURCES})
 target_link_libraries( ${ACRE_NAME} ACRE2Shared)
 set_target_properties(${ACRE_NAME} PROPERTIES FOLDER ACRE2)
+if(UNIX AND NOT APPLE)
+    set_property(TARGET ${ACRE_NAME} PROPERTY POSITION_INDEPENDENT_CODE ON)
+endif()
+
+find_package(TBB CONFIG QUIET)
+if(TBB_FOUND)
+    target_link_libraries(${ACRE_NAME} TBB::tbb)
+endif()

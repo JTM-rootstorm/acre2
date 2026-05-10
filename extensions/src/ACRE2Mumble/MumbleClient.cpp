@@ -3,12 +3,21 @@
 #include "Log.h"
 #include "MumbleClient.h"
 #include "MumbleFunctions.h"
+#ifdef _WIN32
 #include "Shlwapi.h"
+#endif
 #include "Types.h"
 #include "compat.h"
+#ifdef _WIN32
 #include "shlobj.h"
+#endif
 
+#ifdef _WIN32
 #pragma comment(lib, "Shlwapi.lib")
+#else
+#include <cstdlib>
+#include <filesystem>
+#endif
 
 static constexpr std::int32_t invalid_mumble_channel = -1;
 constexpr char default_mumble_channel[]              = "ACRE";
@@ -264,15 +273,28 @@ std::string CMumbleClient::getChannelUniqueID(void) {
 }
 
 std::string CMumbleClient::getConfigFilePath(void) {
+#ifdef _WIN32
     std::string tempFolder = ".\\acre";
     if (!PathFileExistsA(tempFolder.c_str()) && !CreateDirectoryA(tempFolder.c_str(), nullptr)) {
         LOG("ERROR: UNABLE TO CREATE TEMP DIR");
     }
 
     return tempFolder;
+#else
+    const char *configHome = std::getenv("XDG_CONFIG_HOME");
+    std::filesystem::path configPath = configHome ? std::filesystem::path(configHome) / "acre2" :
+                                                    std::filesystem::path(std::getenv("HOME") ? std::getenv("HOME") : ".") / ".config" / "acre2";
+    std::error_code ec;
+    std::filesystem::create_directories(configPath, ec);
+    if (ec) {
+        LOG("ERROR: UNABLE TO CREATE CONFIG DIR: %s", ec.message().c_str());
+    }
+    return configPath.string();
+#endif
 }
 
 std::string CMumbleClient::getTempFilePath(void) {
+#ifdef _WIN32
     char tempPath[MAX_PATH - 14];
     GetTempPathA(sizeof(tempPath), tempPath);
     std::string tempFolder = std::string(tempPath);
@@ -282,6 +304,15 @@ std::string CMumbleClient::getTempFilePath(void) {
     }
 
     return tempFolder;
+#else
+    std::filesystem::path tempPath = std::filesystem::temp_directory_path() / "acre2";
+    std::error_code ec;
+    std::filesystem::create_directories(tempPath, ec);
+    if (ec) {
+        LOG("ERROR: UNABLE TO CREATE TEMP DIR: %s", ec.message().c_str());
+    }
+    return tempPath.string();
+#endif
 }
 
 acre::Result CMumbleClient::microphoneOpen(bool status_) {
