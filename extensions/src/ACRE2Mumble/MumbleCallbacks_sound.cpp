@@ -12,9 +12,64 @@
 #include "AcreDsp.h"
 
 #include <cmath>
+#include <cstdint>
 #include <math.h>
 
 using LIMITER = std::numeric_limits<int16_t>;
+
+namespace {
+    std::uint16_t g_mumbleSpeakerChannels = 0U;
+
+    uint32_t speakerMaskForMumbleChannels(uint16_t channelCount) {
+        switch (channelCount) {
+            case 1:
+                return SPEAKER_FRONT_CENTER;
+            case 2:
+                return SPEAKER_STEREO;
+            case 4:
+#ifdef SPEAKER_QUAD
+                return SPEAKER_QUAD;
+#else
+                return SPEAKER_STEREO;
+#endif
+            case 6:
+                return SPEAKER_5POINT1;
+            case 8:
+                return SPEAKER_7POINT1;
+            default:
+                LOG("Unknown Mumble output channel count %u, using stereo speaker mask", channelCount);
+                return SPEAKER_STEREO;
+        }
+    }
+}
+
+bool mumble_onAudioInput(short *inputPCM, uint32_t sampleCount, uint16_t channelCount, uint32_t sampleRate, bool isSpeech) {
+    (void) sampleRate;
+    (void) isSpeech;
+
+    if (!inputPCM) {
+        return false;
+    }
+
+    if (CEngine::getInstance()->getSoundSystemOverride()) {
+        return false;
+    }
+
+    if (!CEngine::getInstance()->getGameServer()) {
+        return false;
+    }
+
+    if (!CEngine::getInstance()->getGameServer()->getConnected()) {
+        return false;
+    }
+
+    CEngine::getInstance()->getSoundEngine()->onEditCapturedVoiceDataEvent(
+      inputPCM,
+      static_cast<int>(sampleCount),
+      static_cast<int>(channelCount));
+
+    return false;
+}
 
 bool mumble_onAudioSourceFetched(float *outputPCM, uint32_t sampleCount, uint16_t channelCount, uint32_t sampleRate, bool isSpeech, mumble_userid_t userID) {
     (void) sampleRate;
@@ -118,7 +173,21 @@ bool mumble_onAudioOutputAboutToPlay(float *outputPCM, uint32_t sampleCount, uin
         return false;
     }
 
+    auto *client = CEngine::getInstance()->getClient();
+    if (!client) {
+        return false;
+    }
+
     uint32_t speakerMask = SPEAKER_STEREO;
+    if (!client->getIsX3DInitialized() || (g_mumbleSpeakerChannels != channelCount)) {
+        speakerMask = speakerMaskForMumbleChannels(channelCount);
+        client->setSpeakerMask(speakerMask);
+        client->setIsX3DInitialized(true);
+        g_mumbleSpeakerChannels = channelCount;
+        LOG("Mumble speaker setup init: %08x [%ux%u]", speakerMask, sampleCount, channelCount);
+    } else {
+        speakerMask = client->getSpeakerMask();
+    }
 
     // Make this faster
     const uint32_t mixdownSampleLength = sampleCount * channelCount;

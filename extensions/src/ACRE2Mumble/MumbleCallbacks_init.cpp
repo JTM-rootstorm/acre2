@@ -7,6 +7,8 @@
 #include "compat.h"
 #include "helpers.h"
 
+#include <atomic>
+
 #define FROM_PIPENAME "\\\\.\\pipe\\acre_comm_pipe_fromTS"
 #define TO_PIPENAME   "\\\\.\\pipe\\acre_comm_pipe_toTS"
 
@@ -14,8 +16,39 @@ extern MumbleAPI_v_1_0_x mumAPI;
 mumble_connection_t activeConnection = -1;
 mumble_plugin_id_t pluginID          = -1;
 
+namespace {
+    std::atomic_bool g_mumblePluginInitialized{false};
+    std::atomic_bool g_mumblePositionalEnabled{true};
+}
+
+bool acre_mumble_isPluginInitialized() {
+    return g_mumblePluginInitialized.load(std::memory_order_acquire);
+}
+
+bool acre_mumble_isPositionalEnabled() {
+    return g_mumblePositionalEnabled.load(std::memory_order_acquire);
+}
+
 uint32_t mumble_getFeatures() {
-    return MUMBLE_FEATURE_AUDIO;
+    uint32_t features = MUMBLE_FEATURE_AUDIO;
+    if (acre_mumble_isPositionalEnabled()) {
+        features |= MUMBLE_FEATURE_POSITIONAL;
+    }
+    return features;
+}
+
+uint32_t mumble_deactivateFeatures(uint32_t features) {
+    uint32_t cannotDisable = MUMBLE_FEATURE_NONE;
+
+    if (features & MUMBLE_FEATURE_POSITIONAL) {
+        g_mumblePositionalEnabled.store(false, std::memory_order_release);
+    }
+
+    if (features & MUMBLE_FEATURE_AUDIO) {
+        cannotDisable |= MUMBLE_FEATURE_AUDIO;
+    }
+
+    return cannotDisable;
 }
 
 void mumble_registerAPIFunctions(void *apiStruct) {
@@ -32,6 +65,7 @@ mumble_error_t mumble_init(mumble_plugin_id_t id) {
     }
 
     CEngine::getInstance()->initialize(new CMumbleClient(), new CMumbleCommandServer(), FROM_PIPENAME, TO_PIPENAME);
+    g_mumblePluginInitialized.store(true, std::memory_order_release);
 
     // if PluginID was already loaded.
     if (pluginID != -1) {
@@ -76,6 +110,8 @@ void mumble_onServerDisconnected(mumble_connection_t connection) {
 }
 
 void mumble_shutdown() {
+    g_mumblePluginInitialized.store(false, std::memory_order_release);
+
     acre::MumbleEventLoop::getInstance().queue([]() {
         if ((CEngine::getInstance()->getClient()->getState() != acre::State::stopped) &&
             (CEngine::getInstance()->getClient()->getState() != acre::State::stopping)) {
